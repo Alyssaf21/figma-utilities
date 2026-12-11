@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+
+      font: 11px/16px Inter, system-ui, sans-serif;
+
+      background: var(--figma-color-bg);
+      color: var(--figma-color-text);
+    }
+
+    #app {
+      display: flex;
+      height: 100vh;
+    }
+
+    .sidebar {
+      width: 160px;
+      border-right: 1px solid var(--figma-color-border);
+
+      background: var(--figma-color-bg-secondary);
+
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 8px 12px;
+      font-weight: normal;
+      color: var(--figma-color-text-secondary);
+      letter-spacing: 2%;
+      text-transform: uppercase;
+
+      border-bottom: 1px solid var(--figma-color-border);
+    }
+
+    .action-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .action {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--figma-color-border);
+      cursor: pointer;
+    }
+
+    .action:hover {
+      background:
+        var(--figma-color-bg-hover);
+    }
+
+    .action.active {
+      background:
+        var(--figma-color-bg-selected);
+    }
+
+    .action-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .action-title {
+      font-weight: 500;
+    }
+
+    .action-subtitle {
+      color: var(--figma-color-text-secondary);
+      font-size: 10px;
+    }
+
+    .play-btn {
+      border: none;
+      border-radius: 4px;
+
+      cursor: pointer;
+
+      color: var(--figma-color-text-onbrand);
+
+      background: var(--figma-color-bg-brand);
+    }
+
+    .play-btn:hover {
+      background:
+        var(--figma-color-bg-brand-hover);
+    }
+
+    .play-btn-square {
+      width: 20px;
+      height: 20px;
+      font-size: 11px;
+      align-self: baseline;
+    }
+
+    .run-action-btn {
+      padding: 4px 8px;
+      text-wrap: nowrap;
+    }
+
+    .main {
+      flex: 1;
+      overflow: auto;
+    }
+
+    .content {
+      padding: 16px;
+    }
+
+    .content h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 1%;
+      font-weight: 600;
+      text-wrap: pretty;
+      line-height: 120%;
+    }
+
+    .content-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .options {
+      margin-top: 20px;
+
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .muted {
+      color:
+        var(--figma-color-text-secondary);
+    }
+
+    .description {
+      margin: 8px 0 16px 0;
+    }
+  </style>
+
+</head>
+
+<body>
+
+  <div id="app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        Plugin Actions
+      </div>
+      <div class="action-list" id="actions">
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content" id="content">
+        Select an action.
+      </div>
+    </main>
+  </div>
+
+  <script>
+
+    function runAction(action) {
+      parent.postMessage(
+        {
+          pluginMessage: {
+            type: "run-action",
+            actionId: action.id
+          }
+        },
+        "*"
+      );
+    }
+
+    const actions = [
+      {
+        id: "reset-text-names",
+        name: "Reset Text Layer Names",
+        description:
+          `Reverts manually renamed text layers. Layer name will now match text contents.`,
+        runnable: true,
+        options: [
+        ]
+      },
+
+      {
+        id: "name-to-content",
+        name: "Text Content from Layer Name",
+        description:
+          `Uses layer name to populate characters`,
+        runnable: true,
+        options: [
+          "Reverse (Update name from content)"
+        ]
+      },
+
+      {
+        id: "style-links",
+        name: "Style Links",
+        description:
+          `Find and style hyperlinks in text layers. Set color and underline.
+          <h2>Link</h2>`,
+        runnable: true,
+        options: [
+          "*Text input for Hex Color",
+          "Use color variable",
+          "*Text input for variable name",
+        ]
+      },
+
+      {
+        id: "detach",
+        name: "Remove Styles and Variables",
+        description:
+          `Detaches text, color, effect, and grid styles and variables while retaining visual appearance`,
+        runnable: true,
+        options: [
+          "Detach instances",
+          "Remove Auto Layouts",
+          "Delete hidden layers",
+        ]
+      }
+    ];
+
+    let selectedAction = null;
+
+    function renderActionList() {
+      const container =
+        document.getElementById("actions");
+      container.innerHTML = "";
+
+      actions.forEach(action => {
+        const item = document.createElement("div");
+        item.className = "action" +
+          (selectedAction?.id === action.id
+            ? " active"
+            : "");
+
+        const content = document.createElement("div");
+        content.className = "action-content";
+        content.innerHTML = ` <div class="action-title"> ${action.name} </div> `;
+
+        content.onclick = () => {
+          selectedAction = action;
+          renderActionList();
+          renderContent();
+        };
+
+        item.appendChild(content);
+
+        if (action.runnable) {
+          const play = document.createElement("button");
+
+          play.className = "play-btn play-btn-square";
+          play.textContent = "▶";
+
+          play.onclick = (e) => {
+            e.stopPropagation();
+            runAction(action);
+          };
+
+          item.appendChild(play);
+        }
+
+        container.appendChild(item);
+      });
+    }
+
+    function renderContent() {
+
+      const container = document.getElementById("content");
+
+      if (!selectedAction) {
+        container.innerHTML = `<div class='muted'>
+          Select an action from the sidebar.
+          <ul>
+            TO DO
+            <li>Get options working</li>
+            <li>Collapsible categories for actions</li>
+            <li>Favoriting actions</li>
+            <li>Execute open action on Ctrl Enter (or whatever Scripter has)</li>
+            <li>Make "PLUGIN ACTIONS" clickable and open a basic plugin description</li>
+            <li>Sort actions by alphabetical within categories</li>
+            </ul>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="content-header">
+          <h1>${selectedAction.name}</h1>
+
+          ${selectedAction.runnable
+          ? ` <button id="runActionBtn" class="run-action-btn play-btn">
+                  ▶ Run </button> `
+          : ""
+        }
+        </div>
+
+        <div id="container-description" class="description">
+        </div>
+
+        <div class="options">
+          ${selectedAction.options
+          .map(
+            option => `
+                <label class="option">
+                  <input
+                    type="checkbox"
+                    checked
+                  />
+                  <span>${option}</span>
+                </label>
+              `
+          )
+          .join("")}
+        </div>`;
+
+      const desc = document.getElementById("container-description");
+      desc.innerHTML = selectedAction.description;
+
+      const runButton = document.getElementById("runActionBtn");
+      if (runButton) { runButton.onclick = () => { runAction(selectedAction); }; }
+    }
+
+    renderActionList();
+    renderContent();
+  </script>
+</body>
+</html>
